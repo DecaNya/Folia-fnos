@@ -162,7 +162,9 @@ a { color: var(--accent); text-decoration: none; }
     display: flex; flex-direction: column; gap: 5px; min-width: 0;
     padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
 }
-.hero-stats .hs span { font-size: 12px; color: var(--muted); }
+.hero-stats .hs > span { font-size: 12px; color: var(--muted); }
+.hero-stats .hs .state-ok { color: var(--ok); }
+.hero-stats .hs .state-bad { color: var(--err); }
 .hero-stats .hs strong { font-size: 17px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
 .state-dot {
     display: inline-block; width: 7px; height: 7px; border-radius: 50%;
@@ -206,6 +208,8 @@ a { color: var(--accent); text-decoration: none; }
 .btn:active { transform: scale(.985); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(47, 107, 255, .22); }
 .btn.primary:hover { filter: brightness(1.06); color: #fff; }
+.btn.danger { color: var(--err); border-color: #f0d3da; }
+.btn.danger:hover { color: var(--err); border-color: var(--err); background: var(--err-soft); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-soft); }
 .btn.ghost:hover { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .btn.small { height: 30px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
@@ -323,7 +327,7 @@ textarea { min-height: 84px; resize: vertical; font-family: var(--mono); font-si
     /* 窄一点也保持一行五个，只缩字号和内边距（参考图就是这样） */
     .hero-stats { gap: 8px; padding: 0 14px 14px; }
     .hero-stats .hs { padding: 10px 11px; gap: 3px; border-radius: 10px; }
-    .hero-stats .hs span { font-size: 11px; }
+    .hero-stats .hs > span { font-size: 11px; }
     .hero-stats .hs strong { font-size: 14.5px; }
     .form-grid.tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

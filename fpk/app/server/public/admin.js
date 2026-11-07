@@ -302,7 +302,7 @@ function renderOverview() {
             <td><span class="badge ${source.status === 'running' ? 'ok' : 'err'}">${source.status}</span></td>
             <td>${source.port || '—'}</td>
             <td>${source.pid || '—'}</td>
-            <td><button class="btn ghost small" data-restart="${source.id}">重启</button></td>
+            <td><button class="btn small" data-restart="${source.id}">重启</button></td>
         </tr>`).join('');
 
     $$('[data-restart]', body).forEach((button) => {
@@ -445,8 +445,8 @@ function renderHistory(front) {
     for (const item of front?.history || []) {
         rows.push(`<tr><td>${item.tag || '—'}${sourceBadge(item)}</td>
             <td>${item.builtAt ? new Date(item.builtAt).toLocaleString() : '—'}</td>
-            <td class="row-actions"><button class="btn ghost small" data-rollback="${item.tag || item.builtAt}">回滚</button>
-                <button class="btn ghost small" data-delete="${item.id || ''}">删除</button></td></tr>`);
+            <td class="row-actions"><button class="btn small" data-rollback="${item.tag || item.builtAt}">回滚</button>
+                <button class="btn small danger" data-delete="${item.id || ''}">删除</button></td></tr>`);
     }
     body.innerHTML = rows.join('') || '<tr><td colspan="3" class="muted">还没有在 NAS 上构建过的版本</td></tr>';
     $$('[data-delete]', body).forEach((button) => {
