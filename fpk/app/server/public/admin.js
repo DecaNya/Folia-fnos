@@ -374,7 +374,17 @@ async function loadGitHub() {
         }).join('');
         select.disabled = false;
         button.disabled = false;
-        statusNode.textContent = `共 ${releases.length} 个可用产物`;
+        // 当前前端与最新产物不一致时给个提示（只是提示，换不换由你点）
+        const currentTag = state.status?.frontend?.current?.tag || `v${state.status?.frontend?.bundled?.version || ''}`;
+        const latest = releases[0];
+        const latestTag = latest.upstream || latest.tag.replace(/^Folia-/, '');
+        if (latestTag && currentTag && latestTag !== currentTag) {
+            statusNode.textContent = `有新版本 Folia-${latestTag} 可切换（当前 ${currentTag}）`;
+            statusNode.classList.add('accent-text');
+        } else {
+            statusNode.textContent = `共 ${releases.length} 个可用产物，当前已是最新`;
+            statusNode.classList.remove('accent-text');
+        }
     } catch (err) {
         statusNode.textContent = err.message;
         select.disabled = true;

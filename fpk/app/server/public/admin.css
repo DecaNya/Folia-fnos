@@ -273,6 +273,7 @@ textarea { min-height: 84px; resize: vertical; font-family: var(--mono); font-si
 .gh-select select { height: 36px; }
 .gh-actions { display: flex; gap: 8px; flex: 0 0 auto; }
 .gh-status { margin: 10px 0 0; min-height: 16px; }
+.accent-text { color: var(--accent); font-weight: 600; }
 
 .segmented {
     display: inline-flex; gap: 2px; padding: 3px;
