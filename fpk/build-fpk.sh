@@ -29,7 +29,10 @@ sed -i "s/^checksum\( *\)= .*/checksum\1= ${CHK}/" manifest
 echo "    checksum=$CHK"
 
 echo ">>> 4/4 打包 fpk"
-tar czf folia.fpk manifest ICON.PNG ICON_256.PNG cmd config ui wizard app.tgz
+# wizard 是可选的：git 里空目录不落盘，缺了就不打进去。
+ENTRIES="manifest ICON.PNG ICON_256.PNG cmd config ui app.tgz"
+[ -e wizard ] && ENTRIES="$ENTRIES wizard"
+tar czf folia.fpk $ENTRIES
 
 mkdir -p "$(dirname "$OUT")"
 cp folia.fpk "$OUT"
