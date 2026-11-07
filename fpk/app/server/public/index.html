@@ -252,7 +252,7 @@
                             </label>
                             <div class="gh-actions">
                                 <button class="btn primary" id="gh-pull" disabled>下载并切换</button>
-                                <button class="btn ghost" id="gh-refresh" type="button">刷新</button>
+                                <button class="btn" id="gh-refresh" type="button">刷新</button>
                             </div>
                         </div>
                         <p class="muted small gh-status" id="gh-status"></p>
@@ -261,7 +261,7 @@
                     <div class="card">
                         <div class="section-head">
                             <h3>历史版本</h3>
-                            <button class="btn ghost small" id="history-clear" type="button">清空历史</button>
+                            <button class="btn small danger" id="history-clear" type="button">清空历史</button>
                         </div>
                         <table class="table" id="history-table">
                             <thead><tr><th>版本</th><th>构建时间</th><th></th></tr></thead>
@@ -282,7 +282,7 @@
                                     <option value="warn">警告及以上</option>
                                     <option value="error">仅错误</option>
                                 </select>
-                                <button class="btn ghost small" id="log-clear">清空</button>
+                                <button class="btn small" id="log-clear">清空</button>
                             </div>
                         </div>
                         <pre class="log-box tall" id="log-box"></pre>
