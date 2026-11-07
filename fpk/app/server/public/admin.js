@@ -272,8 +272,8 @@ function renderOverview() {
     const running = status.sources.filter((item) => item.status === 'running').length;
     const allRunning = running === status.sources.length;
     $('#st-run-status').innerHTML = allRunning
-        ? '<span class="badge ok">运行中</span>'
-        : `<span class="badge warn">${running}/${status.sources.length}</span>`;
+        ? '<span class="state-dot"></span><span class="state-ok">运行中</span>'
+        : `<span class="state-dot bad"></span><span class="state-bad">${running}/${status.sources.length}</span>`;
     const uptime = (status.app.uptimeSec || 0) + Math.max(0, Math.round((Date.now() - (state.statusAt || Date.now())) / 1000));
     $('#st-uptime').textContent = formatDuration(uptime);
     $('#st-pid').textContent = status.app.pid ?? '—';
