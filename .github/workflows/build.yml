@@ -186,14 +186,7 @@ jobs:
             if [ "$PATCH" -ge 99 ]; then MINOR=$((MINOR + 1)); PATCH=0; else PATCH=$((PATCH + 1)); fi
             VERSION="${MAJOR}.${MINOR}.${PATCH}"
             sed -i "s/^version\( *\)= .*/version\1= ${VERSION}/" fpk/manifest
-            python3 - "$VERSION" <<'PYEOF'
-import json, sys, datetime
-p = 'fpk/app/version.json'
-d = json.load(open(p))
-d['version'] = sys.argv[1]
-d['builtAt'] = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
-json.dump(d, open(p, 'w'), ensure_ascii=False, indent=2)
-PYEOF
+            python3 -c "import json,datetime;p='fpk/app/version.json';d=json.load(open(p));d['version']='${VERSION}';d['builtAt']=datetime.datetime.now().astimezone().isoformat(timespec='seconds');json.dump(d,open(p,'w'),ensure_ascii=False,indent=2)"
             git config user.name "folia-ci"
             git config user.email "ci@users.noreply.github.com"
             git commit -am "chore: 版本自增到 ${VERSION}（构建 ${GITHUB_REF_NAME}）"
