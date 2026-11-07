@@ -85,24 +85,25 @@
             <div class="panels">
                 <!-- 概览 -->
                 <section class="panel" data-panel="overview">
-                    <div class="app-card">
-                        <img class="app-card-logo" src="icon.svg" alt="" />
-                        <div class="app-card-text">
-                            <h2>Folia</h2>
-                            <p class="muted small">版本 <span id="st-app-version">—</span> · 前端 <span id="st-fe-version">—</span></p>
+                    <div class="hero-card">
+                        <div class="hero-head">
+                            <img class="hero-logo" src="icon.svg" alt="" />
+                            <div class="hero-text">
+                                <h2>Folia</h2>
+                                <p class="muted">版本 <span id="st-app-version">—</span> · 前端 <span id="st-fe-version">—</span></p>
+                            </div>
+                            <a class="btn primary enter" id="enter-webui" href="webui/" target="_blank" rel="noopener">
+                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                                进入 Folia
+                            </a>
                         </div>
-                        <a class="btn primary enter" id="enter-webui" href="webui/" target="_blank" rel="noopener">
-                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
-                            进入 Folia
-                        </a>
-                    </div>
-
-                    <div class="stats">
-                        <div class="stat"><span>运行状态</span><strong id="st-run-status">—</strong></div>
-                        <div class="stat"><span>运行时间</span><strong id="st-uptime">—</strong></div>
-                        <div class="stat"><span>进程 PID</span><strong class="mono" id="st-pid">—</strong></div>
-                        <div class="stat"><span>CPU 占用</span><strong class="mono" id="st-cpu">—</strong></div>
-                        <div class="stat"><span>内存占用</span><strong class="mono" id="st-mem">—</strong></div>
+                        <div class="hero-stats">
+                            <div class="hs"><span>运行状态</span><strong id="st-run-status">—</strong></div>
+                            <div class="hs"><span>运行时间</span><strong id="st-uptime">—</strong></div>
+                            <div class="hs"><span>进程 PID</span><strong class="mono" id="st-pid">—</strong></div>
+                            <div class="hs"><span>CPU 占用</span><strong class="mono" id="st-cpu">—</strong></div>
+                            <div class="hs"><span>内存占用</span><strong class="mono" id="st-mem">—</strong></div>
+                        </div>
                     </div>
 
                     <h3 class="section-title">运行控制</h3>

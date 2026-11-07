@@ -142,40 +142,41 @@ a { color: var(--accent); text-decoration: none; }
 .stat-label { font-size: 12px; color: var(--muted); }
 .stat-value-sm { font-size: 14.5px; font-weight: 600; margin-top: 4px; }
 
-/* 应用卡片 */
-.app-card {
-    display: flex; align-items: center; gap: 16px;
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 22px 24px; box-shadow: var(--shadow);
+/* 应用卡片 + 状态条：同一张卡，参考飞牛原生管理台 */
+.hero-card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
 }
-.app-card-logo { width: 48px; height: 48px; border-radius: 12px; }
-.app-card-text { flex: 1; min-width: 0; }
-.app-card-text h2 { font-size: 21px; font-weight: 700; margin: 0 0 5px; letter-spacing: .2px; }
-.app-card-text p { margin: 0; font-size: 12.5px; }
+.hero-head { display: flex; align-items: center; gap: 16px; padding: 22px 24px 18px; }
+.hero-logo { width: 48px; height: 48px; border-radius: 12px; }
+.hero-text { flex: 1; min-width: 0; }
+.hero-text h2 { font-size: 21px; font-weight: 700; margin: 0 0 5px; letter-spacing: .2px; }
+.hero-text p { margin: 0; font-size: 12.5px; }
 .btn.enter { height: 38px; padding: 0 18px; border-radius: 10px; font-weight: 600; }
 
-/* 状态卡：五个独立小卡片 */
-.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.stats .stat {
-    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-    padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
-    box-shadow: var(--shadow); min-height: 78px; justify-content: center;
+.hero-stats {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px; padding: 0 18px 18px;
 }
-.stats .stat span { font-size: 12px; color: var(--muted); }
-.stats .stat strong { font-size: 18px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.hero-stats .hs {
+    display: flex; flex-direction: column; gap: 5px; min-width: 0;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+}
+.hero-stats .hs span { font-size: 12px; color: var(--muted); }
+.hero-stats .hs strong { font-size: 17px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
 .state-dot {
     display: inline-block; width: 7px; height: 7px; border-radius: 50%;
     margin-right: 6px; vertical-align: 1px; background: var(--ok);
 }
 .state-dot.bad { background: var(--err); }
-.state-ok { color: var(--ok); font-weight: 700; }
+.state-ok { color: var(--ok); }
 .state-bad { color: var(--err); }
 
 /* 运行控制：大号磁贴 */
 .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .control {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-    min-height: 148px; padding: 22px;
+    min-height: 124px; padding: 18px;
     background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
     color: var(--text-soft); font-size: 14px; cursor: pointer; box-shadow: var(--shadow);
     transition: border-color .15s, box-shadow .15s, transform .1s;
@@ -187,7 +188,7 @@ a { color: var(--accent); text-decoration: none; }
 .control:active { transform: translateY(0); }
 .control-icon {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 54px; height: 54px; border-radius: 16px;
+    width: 48px; height: 48px; border-radius: 14px;
     background: var(--accent-soft); color: var(--accent);
 }
 
@@ -320,14 +321,16 @@ textarea { min-height: 84px; resize: vertical; font-family: var(--mono); font-si
 /* ------------------------------------------------------------ 响应式 */
 @media (max-width: 900px) {
     /* 窄一点也保持一行五个，只缩字号和内边距（参考图就是这样） */
-    .stats { gap: 10px; }
-    .stats .stat { padding: 11px 12px; min-height: 70px; gap: 4px; }
-    .stats .stat span { font-size: 11.5px; }
-    .stats .stat strong { font-size: 15px; }
+    .hero-stats { gap: 8px; padding: 0 14px 14px; }
+    .hero-stats .hs { padding: 10px 11px; gap: 3px; border-radius: 10px; }
+    .hero-stats .hs span { font-size: 11px; }
+    .hero-stats .hs strong { font-size: 14.5px; }
     .form-grid.tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
-    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero-stats .hs { border-top: 1px solid var(--line); }
+    .hero-stats .hs:nth-child(-n+2) { border-top: 0; }
     .form-grid, .form-grid.tight { grid-template-columns: 1fr; }
 }
 @media (max-width: 680px) {
@@ -344,7 +347,7 @@ textarea { min-height: 84px; resize: vertical; font-family: var(--mono); font-si
     .nav-item svg { display: none; }
     .sidebar-foot { margin-left: auto; }
     .main { padding: 16px 14px 40px; }
-    .app-card { flex-wrap: wrap; }
-    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hero-head { flex-wrap: wrap; }
+    .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
