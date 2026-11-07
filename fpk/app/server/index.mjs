@@ -31,7 +31,8 @@ function stripBase(pathname) {
 function serveManagerAsset(req, res, pathname) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const name = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-    if (!/^[\w.\-]+$/.test(name)) return false;
+    // 允许 fonts/xxx.woff2 这种子目录，但禁止任何形式的路径穿越。
+    if (name.includes('..') || !/^[\w.\-]+(\/[\w.\-]+)*$/.test(name)) return false;
     const file = path.join(paths.publicDir, name);
     if (!fs.existsSync(file)) return false;
     sendFile(req, res, file, { cacheControl: name === 'index.html' ? 'no-store' : 'no-cache' });

@@ -1,4 +1,20 @@
 /* Folia 管理器 —— 视觉对齐飞牛原生管理台（DeepSeek Harness / SRC 管理器那一套） */
+
+/* 自带字体：Inter 负责拉丁/数字，Noto Sans SC 子集负责中文（只保留界面用到的字，965 KB） */
+@font-face {
+    font-family: "Folia Latin";
+    src: url("fonts/inter.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Folia CJK";
+    src: url("fonts/noto-sc.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
 :root {
     --bg: #f5f7fa;
     --sidebar: #ffffff;
@@ -66,7 +82,7 @@ html, body {
     min-height: 100%;
     background: var(--bg);
     color: var(--text);
-    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font: 14px/1.6 "Folia Latin", "Folia CJK", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
 }
 
