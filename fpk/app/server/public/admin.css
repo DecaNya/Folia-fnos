@@ -46,6 +46,8 @@
 }
 
 * { box-sizing: border-box; }
+
+button, input, select, textarea { font-family: inherit; }
 [hidden] { display: none !important; }
 
 /* 细滚动条：默认几乎看不见，悬停才显出来 */
@@ -165,7 +167,10 @@ a { color: var(--accent); text-decoration: none; }
 .hero-stats .hs > span { font-size: 12px; color: var(--muted); }
 .hero-stats .hs .state-ok { color: var(--ok); }
 .hero-stats .hs .state-bad { color: var(--err); }
-.hero-stats .hs strong { font-size: 17px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+.hero-stats .hs strong {
+    font-size: 17px; font-weight: 700; letter-spacing: .2px; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
 .state-dot {
     display: inline-block; width: 7px; height: 7px; border-radius: 50%;
     margin-right: 6px; vertical-align: 1px; background: var(--ok);
@@ -289,7 +294,7 @@ textarea { min-height: 92px; padding: 10px 12px; resize: vertical; font-family: 
 .cookie-details textarea { margin: 8px 0; }
 
 /* ------------------------------------------------------------ 表格 */
-.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .table th, .table td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
 .table th { color: var(--muted); font-weight: 500; font-size: 12px; }
 .table tr:last-child td { border-bottom: 0; }
