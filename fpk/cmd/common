@@ -1,0 +1,144 @@
+#!/bin/bash
+# Folia 网关版的生命周期脚本公共部分。
+APP_NAME="folia"
+APP_DIR="${TRIM_APPDEST}"
+DATA_DIR="${TRIM_PKGVAR}"
+SOCKET="${TRIM_APPDEST}/app.sock"
+PID_FILE="${DATA_DIR}/app.pid"
+LOG_FILE="${DATA_DIR}/info.log"
+NODE_BIN="/var/apps/nodejs_v24/target/bin/node"
+BASE_PATH="/app/folia"
+OLD_APP_DIR="/vol1/@appdata/foliagateway"
+
+log_msg() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "${LOG_FILE}"; }
+log_temp_msg() { echo "$*" >> "${TRIM_TEMP_LOGFILE}"; }
+
+ensure_dirs() {
+    mkdir -p "${DATA_DIR}/logs" "${DATA_DIR}/cache" "${DATA_DIR}/build" "${DATA_DIR}/frontend" "${DATA_DIR}/sources" 2>/dev/null
+}
+
+start_process() {
+    if [ ! -x "${NODE_BIN}" ]; then
+        log_temp_msg "找不到 Node 运行时（${NODE_BIN}），请先安装 nodejs_v24"
+        return 1
+    fi
+    if [ ! -f "${APP_DIR}/server/index.mjs" ]; then
+        log_temp_msg "应用文件不完整：${APP_DIR}/server/index.mjs 不存在"
+        return 1
+    fi
+    if [ -f "${PID_FILE}" ] && kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
+        return 0
+    fi
+
+    ensure_dirs
+    # info.log 由子进程的 stdout 直接追加，超过 5MB 就滚一份，避免长期运行无限增长。
+    if [ -f "${LOG_FILE}" ] && [ "$(stat -c %s "${LOG_FILE}" 2>/dev/null || echo 0)" -gt 5242880 ]; then
+        mv -f "${LOG_FILE}" "${LOG_FILE}.1" 2>/dev/null
+    fi
+    rm -f "${SOCKET}"
+    cd "${APP_DIR}" || return 1
+
+    # NODE_USE_ENV_PROXY=1：AI 调用按设置里的代理走（官方处理器用的是内置 fetch）。
+    env -i \
+        PATH="/var/apps/nodejs_v24/target/bin:/usr/local/bin:/usr/bin:/bin" \
+        HOME="${DATA_DIR}" \
+        TMPDIR="/tmp" \
+        LANG="zh_CN.UTF-8" \
+        NODE_USE_ENV_PROXY=1 \
+        FOLIA_DATA="${DATA_DIR}" \
+        FOLIA_SOCKET="${SOCKET}" \
+        FOLIA_BASE_PATH="${BASE_PATH}" \
+        "${NODE_BIN}" "${APP_DIR}/server/index.mjs" \
+        < /dev/null >> "${LOG_FILE}" 2>&1 &
+
+    echo $! > "${PID_FILE}"
+
+    for _ in $(seq 1 60); do
+        if [ -S "${SOCKET}" ]; then
+            log_msg "started pid=$(cat "${PID_FILE}") socket=${SOCKET}"
+            return 0
+        fi
+        if ! kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
+            log_temp_msg "进程提前退出，详见 ${LOG_FILE}"
+            return 1
+        fi
+        sleep 1
+    done
+    log_temp_msg "启动超时，详见 ${LOG_FILE}"
+    return 1
+}
+
+stop_process() {
+    if [ -f "${PID_FILE}" ]; then
+        _pid="$(cat "${PID_FILE}")"
+        kill "${_pid}" 2>/dev/null
+        for _ in $(seq 1 20); do
+            kill -0 "${_pid}" 2>/dev/null || break
+            sleep 0.3
+        done
+        kill -9 "${_pid}" 2>/dev/null
+        rm -f "${PID_FILE}"
+    fi
+    # 网关进程退出时会把音源子进程一起带走；这里兜底清掉残留。
+    pkill -f "${APP_DIR}/server/index.mjs" 2>/dev/null
+    rm -f "${SOCKET}"
+    return 0
+}
+
+status() {
+    if [ -f "${PID_FILE}" ] && kill -0 "$(cat "${PID_FILE}")" 2>/dev/null; then
+        return 0
+    fi
+    return 3
+}
+
+# 从旧「Folia 网关」迁移登录态与 AI 配置（只补缺，不覆盖已有设置）。
+migrate_legacy() {
+    ensure_dirs
+    if [ -f "${OLD_APP_DIR}/netease_cookie.txt" ] && [ ! -s "${DATA_DIR}/netease_cookie.txt" ]; then
+        cp -f "${OLD_APP_DIR}/netease_cookie.txt" "${DATA_DIR}/netease_cookie.txt" 2>/dev/null \
+            && chmod 600 "${DATA_DIR}/netease_cookie.txt" \
+            && log_msg "migrated netease cookie from ${OLD_APP_DIR}"
+    fi
+    if [ -f "${OLD_APP_DIR}/ai_config.json" ] && [ ! -s "${DATA_DIR}/config.json" ]; then
+        "${NODE_BIN}" -e '
+            const fs = require("fs");
+            const [src, dst] = process.argv.slice(1);
+            try {
+                const old = JSON.parse(fs.readFileSync(src, "utf8"));
+                const out = {
+                    ai: {
+                        provider: "openai",
+                        apiUrl: old.openai_url || "",
+                        model: old.openai_model || "",
+                        apiKey: old.openai_key || "",
+                        temperature: 0.7,
+                        proxy: old.openai_proxy || ""
+                    }
+                };
+                fs.writeFileSync(dst, JSON.stringify(out, null, 2) + "\n", { mode: 0o600 });
+                console.log("migrated ai config");
+            } catch (e) {
+                console.error("migrate ai config failed:", e.message);
+            }
+        ' "${OLD_APP_DIR}/ai_config.json" "${DATA_DIR}/config.json" >> "${LOG_FILE}" 2>&1 \
+            && log_msg "migrated ai config from ${OLD_APP_DIR}"
+    fi
+    return 0
+}
+
+install_init() { ensure_dirs; return 0; }
+
+install_callback() {
+    chmod +x "${APP_DIR}/server/index.mjs" 2>/dev/null
+    migrate_legacy
+    log_msg "installed to ${TRIM_APPDEST}"
+    return 0
+}
+
+uninstall_init() { stop_process; return 0; }
+uninstall_callback() { return 0; }
+upgrade_init() { stop_process; return 0; }
+upgrade_callback() { migrate_legacy; log_msg "upgraded"; return 0; }
+config_init() { return 0; }
+config_callback() { return 0; }

@@ -1,0 +1,168 @@
+name: build-folia
+
+# 一次跑完两件事：
+#   1. 把指定上游 tag 的 Folia 前端编译好 → Release webui-<tag>
+#   2. 用这份前端 + fpk/ 里的工程源码打出飞牛安装包 → Release folia-<manifest version>
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '上游 tag（例如 v0.7.26）'
+        required: true
+        default: 'v0.7.26'
+      base:
+        description: '前端资源前缀'
+        required: false
+        default: '/app/folia/webui/'
+      build_fpk:
+        description: '同时打 FPK 安装包'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  webui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.vars.outputs.tag }}
+      base: ${{ steps.vars.outputs.base }}
+    steps:
+      - name: 解析参数
+        id: vars
+        run: |
+          echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          echo "base=${{ inputs.base || '/app/folia/webui/' }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 下载上游源码
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.vars.outputs.tag }}"
+          URL="https://codeload.github.com/chthollyphile/folia-major/tar.gz/refs/tags/${TAG}"
+          for i in 1 2 3; do
+            if curl -fL --retry 3 --retry-delay 5 -o src.tar.gz "$URL"; then break; fi
+            sleep 10
+          done
+          test -s src.tar.gz
+          mkdir src && tar xzf src.tar.gz -C src --strip-components=1
+
+      - name: 安装依赖
+        working-directory: src
+        run: |
+          set -euo pipefail
+          # 上游 0.7.26 起 .npmrc 里写了 allow-remote=root，npm 11 会把 GitHub tarball 依赖判成
+          # 「非根 remote」直接 EALLOWREMOTE；命令行优先级高于 .npmrc。
+          npm config set registry https://registry.npmjs.org/
+          npm install --no-audit --no-fund --allow-remote=all --allow-git=all
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+
+      - name: 构建前端
+        working-directory: src
+        run: |
+          set -euo pipefail
+          npx vite build --base="${{ steps.vars.outputs.base }}"
+          test -f dist/index.html
+          grep -q "${{ steps.vars.outputs.base }}" dist/index.html
+          API_REFS=$(grep -roh "['\"\`]/api/" dist | wc -l | tr -d ' ')
+          echo "自检：硬编码 /api/ 路径 $API_REFS 处（网关会注入前缀）"
+
+      - name: 打包前端产物
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.vars.outputs.tag }}"
+          cd src/dist && tar czf "../../folia-webui-${TAG}.tar.gz" . && cd ../..
+          sha256sum "folia-webui-${TAG}.tar.gz" | tee "folia-webui-${TAG}.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webui-dist
+          path: src/dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webui-tarball
+          path: |
+            folia-webui-*.tar.gz
+            folia-webui-*.sha256
+
+      - name: 发布前端 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: webui-${{ steps.vars.outputs.tag }}
+          name: Folia WebUI ${{ steps.vars.outputs.tag }}
+          body: |
+            由 GitHub Actions 构建的 Folia 前端产物。
+            上游 tag：`${{ steps.vars.outputs.tag }}`
+          files: |
+            folia-webui-*.tar.gz
+            folia-webui-*.sha256
+
+  fpk:
+    needs: webui
+    if: inputs.build_fpk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: webui-dist
+          path: webui-dist
+
+      - name: 组装 app 负载
+        run: |
+          set -euo pipefail
+          mkdir -p fpk/app/webui
+          cp -a webui-dist/. fpk/app/webui/
+          test -f fpk/app/webui/index.html
+          cd fpk/app
+          npm config set registry https://registry.npmjs.org/
+          npm install --omit=dev --no-audit --no-fund --allow-remote=all --allow-git=all
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          PUPPETEER_SKIP_DOWNLOAD: '1'
+
+      - name: 打 FPK
+        run: |
+          set -euo pipefail
+          chmod +x fpk/build-fpk.sh fpk/cmd/*
+          bash fpk/build-fpk.sh
+          ls -lh release/folia.fpk
+          VERSION=$(awk -F'= *' '/^version /{print $2}' fpk/manifest | tr -d ' ')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sha256sum release/folia.fpk | tee "folia-${VERSION}.fpk.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: folia-fpk-${{ env.VERSION }}
+          path: |
+            release/folia.fpk
+            folia-*.fpk.sha256
+
+      - name: 发布 FPK Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: folia-${{ env.VERSION }}
+          name: Folia FPK ${{ env.VERSION }}
+          body: |
+            飞牛 FPK 安装包，内置前端 `${{ needs.webui.outputs.tag }}`。
+            安装：`appcenter-cli uninstall folia` 后 `appcenter-cli install-fpk folia.fpk -v 1`
+          files: |
+            release/folia.fpk
+            folia-*.fpk.sha256

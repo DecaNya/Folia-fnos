@@ -1,0 +1,10 @@
+{
+  "name": "folia-app-runtime",
+  "private": true,
+  "description": "NAS 端运行期依赖：三个音源 API 模块（CI 打包 FPK 时安装到 app/node_modules）",
+  "dependencies": {
+    "@neteasecloudmusicapienhanced/api": "4.41.1",
+    "kugoumusicapi": "https://github.com/MakcRe/KuGouMusicApi/archive/refs/tags/v1.6.0.tar.gz",
+    "@yakult-green-tea/qq-music-api": "3.3.3"
+  }
+}

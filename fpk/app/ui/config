@@ -1,0 +1,40 @@
+{
+  ".url": {
+    "folia.Application": {
+      "title": "Folia",
+      "desc": "全屏歌词音乐播放器",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "http",
+      "gatewaySocket": "app.sock",
+      "gatewayPrefix": "/app/folia",
+      "url": "/app/folia/webui/",
+      "allUsers": false,
+      "noDisplay": false,
+      "control": {
+        "accessPerm": "readonly",
+        "fullUrlPerm": "readonly",
+        "portPerm": "readonly",
+        "pathPerm": "readonly"
+      }
+    },
+    "folia.admin.Application": {
+      "title": "Folia 管理器",
+      "desc": "更新、构建、音源登录与 AI 配置",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "http",
+      "gatewaySocket": "app.sock",
+      "gatewayPrefix": "/app/folia",
+      "url": "/app/folia/",
+      "allUsers": false,
+      "noDisplay": false,
+      "control": {
+        "accessPerm": "readonly",
+        "fullUrlPerm": "readonly",
+        "portPerm": "readonly",
+        "pathPerm": "readonly"
+      }
+    }
+  }
+}

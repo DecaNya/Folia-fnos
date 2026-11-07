@@ -1,0 +1,14 @@
+{
+    "data-share": {
+        "shares": [
+            {
+                "name": "folia",
+                "permission": {
+                    "rw": [
+                        "folia"
+                    ]
+                }
+            }
+        ]
+    }
+}

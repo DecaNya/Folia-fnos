@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>Folia 管理器</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+<div id="app">
+
+    <!-- 登录 / 初始化密码（默认关闭，只有启用密码保护时才出现） -->
+    <section id="auth-view" class="auth" hidden>
+        <div class="auth-card">
+            <img class="auth-logo" src="icon.svg" alt="Folia" />
+            <h1>Folia 管理器</h1>
+            <p class="muted small" id="auth-hint">正在读取状态…</p>
+            <form id="auth-form" hidden>
+                <label class="field">
+                    <span id="auth-label">管理密码</span>
+                    <input id="auth-password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+                </label>
+                <label class="field" id="auth-confirm-wrap" hidden>
+                    <span>确认密码</span>
+                    <input id="auth-confirm" type="password" autocomplete="new-password" placeholder="再输入一次" />
+                </label>
+                <button class="btn primary block" type="submit" id="auth-submit">进入</button>
+                <p class="error" id="auth-error"></p>
+            </form>
+        </div>
+    </section>
+
+    <!-- 主界面：左侧导航 + 右侧分页 -->
+    <section id="main-view" class="shell" hidden>
+        <aside class="sidebar">
+            <div class="brand">
+                <img class="brand-logo" src="icon.svg" alt="" />
+                <div class="brand-text">
+                    <strong>Folia</strong>
+                    <span>管理器</span>
+                </div>
+            </div>
+
+            <nav class="nav" id="nav">
+                <button class="nav-item active" data-panel="overview">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/></svg>
+                    概览
+                </button>
+                <button class="nav-item" data-panel="accounts">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M17 11a3 3 0 1 0 0-6"/><path d="M21 19v-1a4 4 0 0 0-3-3.87"/></svg>
+                    音源与登录
+                </button>
+                <button class="nav-item" data-panel="update">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>
+                    更新与构建
+                </button>
+                <button class="nav-item" data-panel="logs">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+                    运行日志
+                </button>
+            </nav>
+
+            <div class="sidebar-foot">
+                <button class="nav-item" data-panel="settings">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                    应用设置
+                </button>
+                <button class="nav-item" id="logout" hidden>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+                    退出登录
+                </button>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="page-head">
+                <h1 id="page-title">概览</h1>
+                <div class="page-meta">
+                    <span id="page-meta">—</span>
+                    <button class="btn ghost small" id="refresh">刷新</button>
+                </div>
+            </header>
+
+            <div class="panels">
+                <!-- 概览 -->
+                <section class="panel" data-panel="overview">
+                    <div class="app-card">
+                        <img class="app-card-logo" src="icon.svg" alt="" />
+                        <div class="app-card-text">
+                            <h2>Folia</h2>
+                            <p class="muted small">版本 <span id="st-app-version">—</span> · 前端 <span id="st-fe-version">—</span></p>
+                        </div>
+                        <a class="btn primary enter" id="enter-webui" href="webui/" target="_blank" rel="noopener">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+                            进入 Folia
+                        </a>
+                    </div>
+
+                    <div class="stats">
+                        <div class="stat"><span>运行状态</span><strong id="st-run-status">—</strong></div>
+                        <div class="stat"><span>运行时间</span><strong id="st-uptime">—</strong></div>
+                        <div class="stat"><span>进程 PID</span><strong class="mono" id="st-pid">—</strong></div>
+                        <div class="stat"><span>CPU 占用</span><strong class="mono" id="st-cpu">—</strong></div>
+                        <div class="stat"><span>内存占用</span><strong class="mono" id="st-mem">—</strong></div>
+                    </div>
+
+                    <h3 class="section-title">运行控制</h3>
+                    <div class="controls" id="controls">
+                        <button class="control" data-restart="gateway">
+                            <span class="control-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span>
+                            <span>重启网关</span>
+                        </button>
+                        <button class="control" data-restart="netease">
+                            <span class="control-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9 15V9l6 6V9"/></svg></span>
+                            <span>重启网易云</span>
+                        </button>
+                        <button class="control" data-restart="qq">
+                            <span class="control-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a5 5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span>
+                            <span>重启 QQ 音乐</span>
+                        </button>
+                        <button class="control" data-restart="kugou">
+                            <span class="control-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V6l10-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg></span>
+                            <span>重启酷狗</span>
+                        </button>
+                    </div>
+
+                    <div class="meta-line muted small">
+                        <span id="st-fe-tag">—</span>
+                        <span>数据占用 <b id="st-disk">—</b>（可用 <b id="st-disk-free">—</b>）</span>
+                        <span>音源 <b id="st-sources">—</b></span>
+                        <span>资源 <b id="st-media">—</b></span>
+                        <span id="st-platform">—</span>
+                    </div>
+                </section>
+
+                <!-- 音源与登录 -->
+                <section class="panel" data-panel="accounts" hidden>
+                    <div class="card">
+                        <div class="section-head">
+                            <h3>登录状态</h3>
+                            <span class="muted small">登录态保存在 NAS 上，所有浏览器共享</span>
+                        </div>
+
+                        <div class="account" data-provider="netease">
+                            <div class="account-head">
+                                <div>
+                                    <div class="account-name">网易云音乐</div>
+                                    <div class="muted small" data-role="state">未登录</div>
+                                </div>
+                                <div class="row-actions">
+                                    <button class="btn small" data-action="qr">扫码登录</button>
+                                    <button class="btn ghost small" data-action="logout">退出</button>
+                                </div>
+                            </div>
+                            <div class="qr-wrap" hidden>
+                                <img class="qr" alt="登录二维码" />
+                                <p class="muted small" data-role="qr-hint">用网易云音乐 App 扫码</p>
+                            </div>
+                            <details class="cookie-details">
+                                <summary>用 Cookie 登录（被风控时）</summary>
+                                <textarea data-role="cookie" placeholder="粘贴 MUSIC_U=... 等完整 Cookie"></textarea>
+                                <button class="btn small" data-action="cookie">保存 Cookie</button>
+                            </details>
+                        </div>
+
+                        <div class="account" data-provider="qq">
+                            <div class="account-head">
+                                <div>
+                                    <div class="account-name">QQ 音乐</div>
+                                    <div class="muted small" data-role="state">未登录</div>
+                                </div>
+                                <div class="row-actions">
+                                    <button class="btn small" data-action="qr">扫码登录</button>
+                                    <button class="btn ghost small" data-action="logout">退出</button>
+                                </div>
+                            </div>
+                            <div class="qr-wrap" hidden>
+                                <img class="qr" alt="登录二维码" />
+                                <p class="muted small" data-role="qr-hint">用微信 / QQ 扫码</p>
+                            </div>
+                        </div>
+
+                        <div class="account" data-provider="kugou">
+                            <div class="account-head">
+                                <div>
+                                    <div class="account-name">酷狗音乐</div>
+                                    <div class="muted small" data-role="state">未登录</div>
+                                </div>
+                                <div class="row-actions">
+                                    <button class="btn small" data-action="qr">扫码登录</button>
+                                    <button class="btn ghost small" data-action="logout">退出</button>
+                                </div>
+                            </div>
+                            <div class="qr-wrap" hidden>
+                                <img class="qr" alt="登录二维码" />
+                                <p class="muted small" data-role="qr-hint">用酷狗 App 扫码</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head"><h3>音源进程</h3></div>
+                        <table class="table" id="sources-table">
+                            <thead><tr><th>音源后端</th><th>状态</th><th>端口</th><th>PID</th><th></th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 更新与构建 -->
+                <section class="panel" data-panel="update" hidden>
+                    <div class="card">
+                        <div class="row-between">
+                            <div>
+                                <div class="stat-label">当前前端</div>
+                                <div class="stat-value-sm" id="up-current">—</div>
+                            </div>
+                            <button class="btn" id="check-update">检查更新</button>
+                        </div>
+                        <p class="muted small" id="up-hint">在 NAS 上重新编译前端，不影响登录状态与设置</p>
+
+                        <div class="build-panel" id="up-build-card" hidden>
+                            <div class="row-between">
+                                <label class="field grow compact">
+                                    <span>构建版本</span>
+                                    <select id="up-tag"></select>
+                                </label>
+                                <button class="btn primary" id="build-btn">开始构建</button>
+                            </div>
+                            <div class="build-progress" id="build-progress" hidden>
+                                <div class="build-progress-head">
+                                    <span id="build-phase">准备中…</span>
+                                    <span class="muted small" id="build-elapsed">0 秒</span>
+                                </div>
+                                <div class="bar"><i id="build-bar"></i></div>
+                            </div>
+                            <pre class="log-box" id="build-log" hidden></pre>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head">
+                            <h3>GitHub 预构建</h3>
+                            <span class="muted small" id="gh-hint">先在「应用设置 → GitHub 预构建」配置仓库</span>
+                        </div>
+                        <div class="row-between">
+                            <label class="field grow compact">
+                                <span>Release</span>
+                                <select id="gh-release" disabled><option value="">—</option></select>
+                            </label>
+                            <button class="btn" id="gh-pull" disabled>下载并切换</button>
+                            <button class="btn ghost" id="gh-refresh" type="button">刷新列表</button>
+                        </div>
+                        <p class="muted small" id="gh-status"></p>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head"><h3>历史版本</h3></div>
+                        <table class="table" id="history-table">
+                            <thead><tr><th>版本</th><th>构建时间</th><th></th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- 运行日志 -->
+                <section class="panel" data-panel="logs" hidden>
+                    <div class="card">
+                        <div class="section-head">
+                            <h3>运行日志</h3>
+                            <div class="toolbar">
+                                <label class="inline"><input type="checkbox" id="log-follow" checked /><span class="muted small">自动滚动</span></label>
+                                <select id="log-level" class="compact-select">
+                                    <option value="">全部</option>
+                                    <option value="warn">警告及以上</option>
+                                    <option value="error">仅错误</option>
+                                </select>
+                                <button class="btn ghost small" id="log-clear">清空</button>
+                            </div>
+                        </div>
+                        <pre class="log-box tall" id="log-box"></pre>
+                    </div>
+                </section>
+
+                <!-- 应用设置 -->
+                <section class="panel" data-panel="settings" hidden>
+                    <div class="card">
+                        <div class="section-head"><h3>AI 接口</h3><span class="muted small">用于生成配色主题与歌词分词，保存即生效</span></div>
+                        <form id="ai-form">
+                            <div class="form-grid">
+                                <label class="field"><span>服务地址（OpenAI 兼容）</span><input name="apiUrl" placeholder="https://api.openai.com/v1" /></label>
+                                <label class="field"><span>模型</span><input name="model" placeholder="gpt-4.1-mini / deepseek-chat …" /></label>
+                                <label class="field"><span>API Key</span><input name="apiKey" type="password" autocomplete="off" placeholder="sk-…" /></label>
+                                <label class="field"><span>温度</span><input name="temperature" type="number" min="0" max="2" step="0.1" /></label>
+                                <label class="field"><span>调用代理（可留空）</span><input name="proxy" placeholder="http://192.168.1.2:7890" /></label>
+                            </div>
+                            <div class="row">
+                                <button class="btn primary" type="submit">保存</button>
+                                <button class="btn" type="button" id="ai-test">测试连接</button>
+                                <span class="muted small" id="ai-test-result"></span>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head"><h3>构建网络</h3><span class="muted small">只在检查更新 / 构建时使用</span></div>
+                        <form id="net-form">
+                            <div class="form-grid">
+                                <label class="field"><span>构建代理</span><input name="proxy" placeholder="http://10.31.0.3:7897" /></label>
+                                <label class="field"><span>npm 依赖源</span><input name="registry" placeholder="https://registry.npmmirror.com" /></label>
+                            </div>
+                            <button class="btn primary" type="submit">保存</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head"><h3>GitHub 预构建</h3><span class="muted small">私有仓库要填 token（repo 权限即可）</span></div>
+                        <form id="gh-form">
+                            <div class="form-grid">
+                                <label class="field"><span>仓库（owner/repo）</span><input name="repo" placeholder="yourname/folia-webui" /></label>
+                                <label class="field"><span>Token</span><input name="token" type="password" autocomplete="off" placeholder="ghp_… 或 github_pat_…" /></label>
+                            </div>
+                            <button class="btn primary" type="submit">保存</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head"><h3>资源加载</h3><span class="muted small">封面与音频从哪来</span></div>
+                        <div class="segmented" id="media-mode">
+                            <button type="button" class="seg" data-mode="nas">NAS 代理</button>
+                            <button type="button" class="seg" data-mode="audio">音频直连</button>
+                            <button type="button" class="seg" data-mode="direct">全部直连</button>
+                        </div>
+                        <p class="muted small" id="media-mode-hint" style="margin-top:10px">
+                            NAS 代理最稳：浏览器只认 <code>/app/folia</code> 一个域名，封面和音频都由 NAS 转发并缓存。
+                        </p>
+                    </div>
+
+                    <div class="card">
+                        <div class="section-head"><h3>数据与安全</h3></div>
+                        <div class="row wrap">
+                            <a class="btn" href="api/manager/export" download>导出配置</a>
+                            <label class="btn file-btn">导入配置<input type="file" id="import-file" accept="application/json" hidden /></label>
+                            <button class="btn" id="clear-cache">清理媒体缓存</button>
+                        </div>
+                        <label class="inline toggler">
+                            <input type="checkbox" id="pwd-enabled" />
+                            <span class="muted small">启用管理密码（默认关闭，开启后进入管理器需要密码）</span>
+                        </label>
+                        <form id="pwd-form" class="form-grid tight" hidden>
+                            <label class="field"><span>当前密码</span><input name="oldPassword" type="password" autocomplete="current-password" /></label>
+                            <label class="field"><span>新密码</span><input name="newPassword" type="password" autocomplete="new-password" /></label>
+                            <button class="btn" type="submit">修改密码</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </section>
+
+    <div class="toast" id="toast" hidden></div>
+</div>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# 运行期依赖与构建产物（CI 会自己装/生成）
+fpk/app/node_modules/
+fpk/app/webui/
+fpk/build/
+fpk/app.tgz
+fpk/folia.fpk
+release/
+.gh-token
+_tmp/
