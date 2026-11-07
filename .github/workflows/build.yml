@@ -98,8 +98,8 @@ jobs:
       - name: 发布前端 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: webui-${{ steps.vars.outputs.tag }}
-          name: Folia WebUI ${{ steps.vars.outputs.tag }}
+          tag_name: Folia-${{ steps.vars.outputs.tag }}
+          name: Folia ${{ steps.vars.outputs.tag }}（前端）
           body: |
             由 GitHub Actions 构建的 Folia 前端产物。
             上游 tag：`${{ steps.vars.outputs.tag }}`
