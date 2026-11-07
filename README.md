@@ -44,12 +44,6 @@
 
 跑一次约 2~3 分钟。
 
-## Releases 约定
-
-| Tag | 资产 | 用途 |
-|---|---|---|
-| `Folia-<上游 tag>` | `folia-webui-<tag>.tar.gz`（约 12 MB）+ `.sha256` | NAS 管理器「GitHub 预构建 → 下载并切换」，只换前端，不重装应用 |
-| `folia-<应用版本>` | `folia.fpk` + `.sha256` | 飞牛安装包，应用中心手动安装 / `appcenter-cli install-fpk` |
 
 ---
 
@@ -93,15 +87,6 @@ cp -a /path/to/built/webui fpk/app/webui
 cd fpk/app && npm install --omit=dev --allow-remote=all
 ```
 
-## 版本号规则
-
-应用版本在 `fpk/manifest`，小版本号最大 99：
-
-```
-1.2.81 → 1.2.82 → … → 1.2.99 → 1.3.0 → 1.3.1 → …
-```
-
-改完版本号直接跑 workflow，Release tag 会自动变成 `folia-<新版本>`。
 
 ---
 
