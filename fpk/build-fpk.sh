@@ -14,6 +14,17 @@ rm -rf "$SRC/.data" "$SRC/app.sock"
 find "$SRC" -name "*.part" -delete 2>/dev/null || true
 
 echo ">>> 2/4 打包 app 负载"
+# 记录打包时间：管理器显示「Deploy: v…·<构建时间>」用的就是它。
+python3 - "$SRC/version.json" <<'PYEOF'
+import json, sys, datetime
+path = sys.argv[1]
+try:
+    data = json.load(open(path))
+except Exception:
+    data = {}
+data['builtAt'] = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+json.dump(data, open(path, 'w'), ensure_ascii=False, indent=2)
+PYEOF
 # ui/ 需要同时出现在 app.tgz 里：飞牛安装时把 app.tgz 解到应用目录，桌面图标从那里读。
 rm -rf "$SRC/ui"
 cp -a "$HERE/ui" "$SRC/ui"

@@ -112,9 +112,14 @@ export async function listReleases(limit = 8) {
     if (response.status !== 200 || !Array.isArray(response.data)) {
         throw Object.assign(new Error(`GitHub 返回 HTTP ${response.status}`), { statusCode: 502 });
     }
-    return response.data.map((release) => ({
-        tag: release.tag_name,
-        name: release.name || release.tag_name,
+    return response.data.map((release) => {
+        const raw = release.tag_name;
+        const upstream = raw.replace(/^(?:webui-|Folia-|folia-webui-)/i, '');
+        return {
+        tag: raw,
+        label: `Folia-${upstream}`,
+        upstream,
+        name: release.name || raw,
         publishedAt: release.published_at,
         prerelease: Boolean(release.prerelease),
         assets: (release.assets || []).map((asset) => ({
@@ -123,7 +128,8 @@ export async function listReleases(limit = 8) {
             url: asset.browser_download_url,
             apiUrl: asset.url,
         })),
-    }));
+        };
+    });
 }
 
 function pickAsset(assets) {
@@ -146,12 +152,17 @@ function sha256(file) {
 export async function pullPrebuilt(tag) {
     const config = requireConfig();
     const releases = await listReleases(20);
-    const release = tag
-        ? releases.find((item) => item.tag === `webui-${tag}` || item.tag === tag)
+    // 兼容旧命名 webui-<tag>、新命名 Folia-<tag>，也接受直接传上游 tag。
+    const wanted = String(tag || '').trim();
+    const release = wanted
+        ? releases.find((item) => item.tag === wanted
+            || item.tag === `Folia-${wanted}`
+            || item.tag === `webui-${wanted}`
+            || item.upstream === wanted)
         : releases.find((item) => !item.prerelease) || releases[0];
-    if (!release) throw Object.assign(new Error(`找不到 ${tag || '任何'} 对应的 release`), { statusCode: 404 });
+    if (!release) throw Object.assign(new Error(`找不到 ${wanted || '任何'} 对应的 release`), { statusCode: 404 });
 
-    const upstreamTag = release.tag.replace(/^webui-/, '');
+    const upstreamTag = release.upstream || release.tag.replace(/^(?:webui-|Folia-)/, '');
     const { tarball, sha } = pickAsset(release.assets);
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'folia-gh-'));
     const archive = path.join(tempDir, tarball.name);

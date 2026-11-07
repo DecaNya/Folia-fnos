@@ -14,7 +14,7 @@ import { recent, subscribe, log, warn } from './logs.mjs';
 import { getSourceStatus, restartSource } from './sources.mjs';
 import { readCookie, writeCookie } from './cookies.mjs';
 import { probeLogins, invalidateLoginProbe } from './loginProbe.mjs';
-import { getFrontendState, listRemoteTags, buildFrontend, rollback, isBuilding } from './builder.mjs';
+import { getFrontendState, listRemoteTags, buildFrontend, rollback, isBuilding, removeVersion, clearHistory } from './builder.mjs';
 import { listReleases, pullPrebuilt, githubConfig } from './github.mjs';
 import { pruneCache } from './media.mjs';
 
@@ -234,6 +234,23 @@ export async function handleManager(req, res, url) {
             app: {
                 version: version.version,
                 builtAt: version.builtAt,
+                // 安装时间：manifest 的修改时间，重装/升级就会变，比 version.json 里的构建时间更靠谱。
+                installedAt: (() => {
+                    // 飞牛会把 manifest 复制到 /var/apps/<app>/，安装/升级时它的 mtime 就是部署时间；
+                    // /vol1/@appcenter/<app> 里没有 manifest，退而用应用目录本身的 mtime。
+                    const candidates = [
+                        path.join('/var/apps', path.basename(paths.app), 'manifest'),
+                        paths.app,
+                    ];
+                    for (const candidate of candidates) {
+                        try {
+                            return fs.statSync(candidate).mtime.toISOString();
+                        } catch {
+                            /* 换下一个 */
+                        }
+                    }
+                    return version.builtAt || null;
+                })(),
                 uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
                 node: process.version,
                 platform: `${process.platform}/${process.arch}`,
@@ -336,6 +353,27 @@ export async function handleManager(req, res, url) {
         try {
             const result = rollback(body.version);
             sendJson(res, 200, { ok: true, ...result });
+        } catch (err) {
+            sendJson(res, err.statusCode || 400, { error: err.message });
+        }
+        return true;
+    }
+
+    if (pathname === '/api/manager/update/version/delete' && method === 'POST') {
+        const body = await readJson(req);
+        try {
+            const result = removeVersion(body.dir);
+            sendJson(res, 200, { ok: true, ...result, frontend: getFrontendState() });
+        } catch (err) {
+            sendJson(res, err.statusCode || 400, { error: err.message });
+        }
+        return true;
+    }
+
+    if (pathname === '/api/manager/update/version/clear' && method === 'POST') {
+        try {
+            const result = clearHistory();
+            sendJson(res, 200, { ok: true, ...result, frontend: getFrontendState() });
         } catch (err) {
             sendJson(res, err.statusCode || 400, { error: err.message });
         }

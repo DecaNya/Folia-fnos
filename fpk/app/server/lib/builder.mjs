@@ -38,8 +38,8 @@ export function getFrontendState() {
     const currentDir = current?.dir && fs.existsSync(current.dir) ? current.dir : null;
     return {
         bundled: summarizeDir(BUNDLED_WEBUI, '内置'),
-        current: currentDir ? { ...current, dir: undefined, size: dirSize(currentDir) } : null,
-        history: (index.history || []).map((item) => ({ ...item, dir: undefined })),
+        current: currentDir ? { ...current, dir: undefined, id: path.basename(currentDir), size: dirSize(currentDir) } : null,
+        history: (index.history || []).map((item) => ({ ...item, dir: undefined, id: path.basename(item.dir || '') })),
         active: currentDir ? 'custom' : 'bundled',
         building: building ? { tag: building.tag, startedAt: building.startedAt } : null,
     };
@@ -344,10 +344,60 @@ export function installWebuiDir(dist, tag, by) {
     if (index.current?.dir) {
         index.history = [index.current, ...(index.history || [])];
     }
-    index.current = { tag, dir: target, builtAt: new Date().toISOString() };
+    index.current = { tag, dir: target, builtAt: new Date().toISOString(), by };
     index = pruneVersions(index);
     writeIndex(index);
     return target;
+}
+
+// 只允许删 frontend/versions 下的目录，避免这条接口变成任意路径删除。
+function assertInsideVersions(dir) {
+    const root = path.join(paths.frontend, 'versions');
+    const raw = String(dir || '');
+    // 前端传的是 basename（版本目录名），也接受绝对路径。
+    const resolved = path.resolve(raw.includes('/') ? raw : path.join(root, raw));
+    if (!resolved.startsWith(path.resolve(root) + path.sep)) {
+        throw Object.assign(new Error('版本目录不合法'), { statusCode: 400 });
+    }
+    return resolved;
+}
+
+/** 删除一个历史版本（当前正在用的不能删）。 */
+export function removeVersion(dir) {
+    const index = readIndex();
+    const target = assertInsideVersions(dir);
+    if (index.current?.dir && path.resolve(index.current.dir) === target) {
+        throw Object.assign(new Error('当前正在使用的版本不能删，先回滚到别的版本'), { statusCode: 409 });
+    }
+    const history = index.history || [];
+    if (!history.some((item) => path.resolve(item.dir || '') === target)) {
+        throw Object.assign(new Error('历史里没有这个版本'), { statusCode: 404 });
+    }
+    index.history = history.filter((item) => path.resolve(item.dir || '') !== target);
+    writeIndex(index);
+    fs.rmSync(target, { recursive: true, force: true });
+    log('build', `已删除历史版本 ${path.basename(target)}`);
+    return { removed: path.basename(target) };
+}
+
+/** 清空历史（保留当前版本）。 */
+export function clearHistory() {
+    const index = readIndex();
+    const history = index.history || [];
+    let removed = 0;
+    for (const item of history) {
+        try {
+            const target = assertInsideVersions(item.dir);
+            fs.rmSync(target, { recursive: true, force: true });
+            removed += 1;
+        } catch {
+            /* 单个删不掉不影响其它 */
+        }
+    }
+    index.history = [];
+    writeIndex(index);
+    log('build', `已清空历史版本（${removed} 个）`);
+    return { removed };
 }
 
 export function isBuilding() {

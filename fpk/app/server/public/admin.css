@@ -237,9 +237,42 @@ textarea { min-height: 84px; resize: vertical; font-family: var(--mono); font-si
     max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all;
 }
 .log-box.tall { max-height: calc(100vh - 240px); min-height: 360px; }
-.log-line.warn { color: var(--warn); }
-.log-line.error { color: var(--err); }
-.log-line .t { color: var(--muted); }
+.log-line { padding: 1px 4px; border-radius: 4px; }
+.log-line .t { color: var(--muted); user-select: none; }
+.log-line .src {
+    display: inline-block; min-width: 62px; margin-right: 4px;
+    font-weight: 600; color: var(--text-soft);
+}
+.log-line.info .src-build    { color: var(--accent); }
+.log-line.info .src-github   { color: #8250df; }
+.log-line.info .src-netease  { color: #d03050; }
+.log-line.info .src-kugou    { color: #d97706; }
+.log-line.info .src-qq       { color: #18a058; }
+.log-line.info .src-media    { color: #6b7280; }
+.log-line.info .src-settings { color: #0891b2; }
+.log-line.info .src-boot     { color: #7c3aed; }
+.log-line.info .src-api      { color: #2563eb; }
+.log-line.warn {
+    color: var(--warn); background: var(--warn-soft);
+    border-left: 2px solid var(--warn);
+}
+.log-line.error {
+    color: var(--err); background: var(--err-soft);
+    border-left: 2px solid var(--err);
+}
+.log-line.warn .src, .log-line.error .src { color: inherit; }
+
+.gh-picker, .field-row {
+    display: flex; align-items: flex-end; gap: 12px;
+}
+.field-row .field { flex: 1; min-width: 0; margin-bottom: 0; }
+.field-row .field > span { margin-bottom: 6px; }
+.field-row select, .field-row .btn { height: 36px; }
+.field-row .btn { flex: 0 0 auto; }
+.gh-select { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.gh-select select { height: 36px; }
+.gh-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.gh-status { margin: 10px 0 0; min-height: 16px; }
 
 .segmented {
     display: inline-flex; gap: 2px; padding: 3px;

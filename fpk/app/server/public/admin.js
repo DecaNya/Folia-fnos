@@ -146,6 +146,41 @@ const PANEL_TITLES = {
     settings: '应用设置',
 };
 
+let overviewTimer = null;
+let overviewClock = null;
+
+function stopOverviewTimer() {
+    if (overviewTimer) {
+        clearInterval(overviewTimer);
+        overviewTimer = null;
+    }
+    if (overviewClock) {
+        clearInterval(overviewClock);
+        overviewClock = null;
+    }
+}
+
+function startOverviewTimer() {
+    stopOverviewTimer();
+    // 运行时间每秒自己走，不用等接口
+    overviewClock = setInterval(() => {
+        if (document.hidden || !state.status) return;
+        const uptime = (state.status.app.uptimeSec || 0) + Math.round((Date.now() - (state.statusAt || Date.now())) / 1000);
+        const node = $('#st-uptime');
+        if (node) node.textContent = formatDuration(uptime);
+    }, 1000);
+    overviewTimer = setInterval(async () => {
+        if (document.hidden || state.panel !== 'overview') return;
+        if (state.buildPoll || state.status?.frontend?.building) return;
+        try {
+            await refreshStatus();
+            if (state.status) renderOverview();
+        } catch {
+            /* 网络抖动忽略，下一轮再来 */
+        }
+    }, 3000);
+}
+
 function switchPanel(id) {
     if (!PANEL_TITLES[id]) return;
     state.panel = id;
@@ -154,6 +189,8 @@ function switchPanel(id) {
         panel.hidden = panel.dataset.panel !== id;
     });
     $('#page-title').textContent = PANEL_TITLES[id];
+    if (id === 'overview') startOverviewTimer();
+    else stopOverviewTimer();
     if (id === 'update') {
         loadUpdate();
         loadGitHub();
@@ -192,13 +229,6 @@ $('#controls').addEventListener('click', async (event) => {
     }
 });
 
-$('#refresh').addEventListener('click', async () => {
-    await refreshStatus();
-    renderOverview();
-    loadUpdate();
-    toast('已刷新');
-});
-
 $('#logout').addEventListener('click', async () => {
     if (!state.passwordEnabled) {
         toast('未启用密码保护，无需退出');
@@ -218,10 +248,21 @@ $('#logout').addEventListener('click', async () => {
 async function refreshStatus() {
     try {
         state.status = await api('api/manager/status');
-        $('#page-meta').textContent = `v${state.status.app.version} · ${new Date().toLocaleString()}`;
+        state.statusAt = Date.now();
+        $('#page-meta').textContent = `Deploy: ${deployTime(state.status.app)}`;
     } catch (err) {
         toast(err.message, true);
     }
+}
+
+function deployTime(app) {
+    // 只显示构建时间（打包时写进 version.json）：2026-11-07 16:49
+    const raw = app?.builtAt || app?.installedAt;
+    if (!raw) return '—';
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return '—';
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function renderOverview() {
@@ -233,7 +274,8 @@ function renderOverview() {
     $('#st-run-status').innerHTML = allRunning
         ? '<span class="badge ok">运行中</span>'
         : `<span class="badge warn">${running}/${status.sources.length}</span>`;
-    $('#st-uptime').textContent = formatDuration(status.app.uptimeSec);
+    const uptime = (status.app.uptimeSec || 0) + Math.max(0, Math.round((Date.now() - (state.statusAt || Date.now())) / 1000));
+    $('#st-uptime').textContent = formatDuration(uptime);
     $('#st-pid').textContent = status.app.pid ?? '—';
     $('#st-cpu').textContent = `${status.app.cpu ?? 0}%`;
     $('#st-mem').textContent = `${status.app.memoryMb ?? 0} MB`;
@@ -251,7 +293,7 @@ function renderOverview() {
     const mediaMode = status.media?.mode || 'nas';
     state.mediaMode = mediaMode;
     $('#st-media').textContent = mediaMode === 'nas' ? 'NAS 代理' : mediaMode === 'audio' ? '音频直连' : '全部直连';
-    $('#page-meta').textContent = `v${status.app.version} · ${new Date().toLocaleString()}`;
+    $('#page-meta').textContent = `Deploy: ${deployTime(status.app)}`;
 
     const body = $('#sources-table tbody');
     body.innerHTML = status.sources.map((source) => `
@@ -327,7 +369,8 @@ async function loadGitHub() {
         }
         select.innerHTML = releases.map((item) => {
             const when = item.publishedAt ? new Date(item.publishedAt).toLocaleDateString() : '';
-            return `<option value="${item.tag}">${item.tag}${when ? ` · ${when}` : ''}</option>`;
+            const label = item.label || item.tag.replace(/^webui-/, 'Folia-');
+            return `<option value="${item.tag}">${label}${when ? ` · ${when}` : ''}</option>`;
         }).join('');
         select.disabled = false;
         button.disabled = false;
@@ -382,16 +425,34 @@ function renderHistory(front) {
     const body = $('#history-table tbody');
     if (!body) return;
     const rows = [];
+    const sourceBadge = (item) => (item?.by === 'github'
+        ? ' <span class="badge warn">GitHub</span>'
+        : (item?.by === 'nas' ? ' <span class="badge ok2">本地构建</span>' : ''));
     if (front?.current) {
-        rows.push(`<tr><td>${front.current.tag} <span class="badge ok">当前</span></td>
+        rows.push(`<tr><td>${front.current.tag} <span class="badge ok">当前</span>${sourceBadge(front.current)}</td>
             <td>${new Date(front.current.builtAt).toLocaleString()}</td><td></td></tr>`);
     }
     for (const item of front?.history || []) {
-        rows.push(`<tr><td>${item.tag || '—'}</td>
+        rows.push(`<tr><td>${item.tag || '—'}${sourceBadge(item)}</td>
             <td>${item.builtAt ? new Date(item.builtAt).toLocaleString() : '—'}</td>
-            <td><button class="btn ghost" data-rollback="${item.tag || item.builtAt}">回滚到此版本</button></td></tr>`);
+            <td class="row-actions"><button class="btn ghost small" data-rollback="${item.tag || item.builtAt}">回滚</button>
+                <button class="btn ghost small" data-delete="${item.id || ''}">删除</button></td></tr>`);
     }
     body.innerHTML = rows.join('') || '<tr><td colspan="3" class="muted">还没有在 NAS 上构建过的版本</td></tr>';
+    $$('[data-delete]', body).forEach((button) => {
+        button.addEventListener('click', async () => {
+            if (!confirm('删除这个版本目录？删了就不能再回滚到它。')) return;
+            try {
+                await api('api/manager/update/version/delete', { method: 'POST', body: JSON.stringify({ dir: button.dataset.delete }) });
+                toast('已删除');
+                await refreshStatus();
+                loadUpdate();
+            } catch (err) {
+                toast(err.message, true);
+            }
+        });
+    });
+
     $$('[data-rollback]', body).forEach((button) => {
         button.addEventListener('click', async () => {
             if (!confirm('回滚到这个版本？')) return;
@@ -406,6 +467,18 @@ function renderHistory(front) {
         });
     });
 }
+
+$('#history-clear')?.addEventListener('click', async () => {
+    if (!confirm('清空所有历史版本（保留当前）？')) return;
+    try {
+        const result = await api('api/manager/update/version/clear', { method: 'POST' });
+        toast(`已清空 ${result.removed || 0} 个历史版本`);
+        await refreshStatus();
+        loadUpdate();
+    } catch (err) {
+        toast(err.message, true);
+    }
+});
 
 async function checkUpdate() {
     const button = $('#check-update');
@@ -543,19 +616,23 @@ $('#build-btn').addEventListener('click', async () => {
 });
 
 // ---------------------------------------------------------------- 日志
+const LOG_SOURCE_CLASS = {
+    build: 'src-build', github: 'src-github', media: 'src-media',
+    netease: 'src-netease', kugou: 'src-kugou', qq: 'src-qq',
+    settings: 'src-settings', boot: 'src-boot', api: 'src-api', shell: 'src-boot',
+};
+
 function appendLog(container, line) {
     const node = $(container);
     if (!node) return;
     const level = $('#log-level')?.value;
     if (level === 'warn' && line.level === 'info') return;
     if (level === 'error' && line.level !== 'error') return;
-    if (node.dataset.filtered !== '') {
-        // build 日志面板不做过滤
-    }
     const time = new Date(line.ts).toLocaleTimeString();
     const div = document.createElement('div');
-    div.className = `log-line ${line.level}`;
-    div.innerHTML = `<span class="t">${time}</span> [${line.source}] ${escapeHtml(line.message)}`;
+    const srcClass = LOG_SOURCE_CLASS[line.source] || 'src-other';
+    div.className = `log-line ${line.level || 'info'}`;
+    div.innerHTML = `<span class="t">${time}</span> <span class="src ${srcClass}">${escapeHtml(line.source)}</span> ${escapeHtml(line.message)}`;
     node.appendChild(div);
     while (node.childElementCount > 800) node.removeChild(node.firstChild);
     const follow = $('#log-follow');

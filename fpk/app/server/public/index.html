@@ -79,7 +79,6 @@
                 <h1 id="page-title">概览</h1>
                 <div class="page-meta">
                     <span id="page-meta">—</span>
-                    <button class="btn ghost small" id="refresh">刷新</button>
                 </div>
             </header>
 
@@ -222,8 +221,8 @@
                         <p class="muted small" id="up-hint">在 NAS 上重新编译前端，不影响登录状态与设置</p>
 
                         <div class="build-panel" id="up-build-card" hidden>
-                            <div class="row-between">
-                                <label class="field grow compact">
+                            <div class="field-row">
+                                <label class="field grow">
                                     <span>构建版本</span>
                                     <select id="up-tag"></select>
                                 </label>
@@ -245,19 +244,24 @@
                             <h3>GitHub 预构建</h3>
                             <span class="muted small" id="gh-hint">先在「应用设置 → GitHub 预构建」配置仓库</span>
                         </div>
-                        <div class="row-between">
-                            <label class="field grow compact">
-                                <span>Release</span>
+                        <div class="gh-picker">
+                            <label class="gh-select">
+                                <span class="muted small">Release</span>
                                 <select id="gh-release" disabled><option value="">—</option></select>
                             </label>
-                            <button class="btn" id="gh-pull" disabled>下载并切换</button>
-                            <button class="btn ghost" id="gh-refresh" type="button">刷新列表</button>
+                            <div class="gh-actions">
+                                <button class="btn primary" id="gh-pull" disabled>下载并切换</button>
+                                <button class="btn ghost" id="gh-refresh" type="button">刷新</button>
+                            </div>
                         </div>
-                        <p class="muted small" id="gh-status"></p>
+                        <p class="muted small gh-status" id="gh-status"></p>
                     </div>
 
                     <div class="card">
-                        <div class="section-head"><h3>历史版本</h3></div>
+                        <div class="section-head">
+                            <h3>历史版本</h3>
+                            <button class="btn ghost small" id="history-clear" type="button">清空历史</button>
+                        </div>
                         <table class="table" id="history-table">
                             <thead><tr><th>版本</th><th>构建时间</th><th></th></tr></thead>
                             <tbody></tbody>
