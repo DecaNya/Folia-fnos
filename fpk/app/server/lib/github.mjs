@@ -7,6 +7,7 @@ import https from 'node:https';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { getSettings } from './settings.mjs';
+import { BASE_PATH } from './paths.mjs';
 import { log, error as logError } from './logs.mjs';
 import { installWebuiDir } from './builder.mjs';
 
@@ -139,6 +140,31 @@ function pickAsset(assets) {
     return { tarball, sha };
 }
 
+function containsText(dir, needle) {
+    let hit = false;
+    const walk = (current) => {
+        if (hit) return;
+        let entries = [];
+        try {
+            entries = fs.readdirSync(current, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            const full = path.join(current, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (/\.(js|mjs)$/.test(entry.name) && fs.statSync(full).size < 12 * 1024 * 1024) {
+                if (fs.readFileSync(full, 'utf8').includes(needle)) {
+                    hit = true;
+                    return;
+                }
+            }
+        }
+    };
+    walk(dir);
+    return hit;
+}
+
 function sha256(file) {
     const hash = crypto.createHash('sha256');
     hash.update(fs.readFileSync(file));
@@ -196,9 +222,17 @@ export async function pullPrebuilt(tag) {
         fs.rmSync(tempDir, { recursive: true, force: true });
         throw Object.assign(new Error('产物里没有 index.html'), { statusCode: 502 });
     }
-    if (!fs.readFileSync(indexHtml, 'utf8').includes('/app/folia/webui/')) {
+    if (!fs.readFileSync(indexHtml, 'utf8').includes(`${BASE_PATH}/webui/`)) {
         fs.rmSync(tempDir, { recursive: true, force: true });
-        throw Object.assign(new Error('产物的资源前缀不是 /app/folia/webui/'), { statusCode: 502 });
+        throw Object.assign(new Error(`产物的资源前缀不是 ${BASE_PATH}/webui/`), { statusCode: 502 });
+    }
+    // 前端把音源地址编译进产物；少了它们会显示「Web 端未配置 API」，登录/搜索全废。
+    if (!containsText(dist, `${BASE_PATH}/netease`)) {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+        throw Object.assign(
+            new Error('产物里没有音源基址（CI 未设置 VITE_*_API_BASE），换个新构建再试'),
+            { statusCode: 502 },
+        );
     }
 
     const target = installWebuiDir(dist, upstreamTag, 'github');

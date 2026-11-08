@@ -10,7 +10,7 @@
 |---|---|
 | appname | `folia`（开发者 folia / 发布者 拾年） |
 | 显示名 | Folia |
-| 版本 | 1.3.14（内置前端 v0.7.21） |
+| 版本 | 1.3.15（内置前端 v0.7.21） |
 | 网关前缀 | `/app/folia` |
 | socket | `/vol1/@appcenter/folia/app.sock` |
 | 安装目录 | `/vol1/@appcenter/folia` |
@@ -22,6 +22,21 @@
 - **Folia** → `/app/folia/webui/`，内嵌播放器
 - **Folia 管理器** → `/app/folia/`，左侧导航分页（概览 / 音源与登录 / 更新与构建 / 运行日志 / 应用设置），
   概览页有应用卡片 + 五项运行状态（运行状态 / 运行时间 / PID / CPU / 内存）+ 运行控制；「进入 Folia」在新标签页打开播放器
+
+## 字体
+
+管理器自带字体，不依赖客户端装了什么：
+
+| 字体 | 用途 | 体积 | 许可 |
+|---|---|---|---|
+| Inter（可变字重） | 拉丁字母、数字 | 46 KB | OFL |
+| Noto Sans SC 子集 | 中文（GB2312 一级 + 界面上出现的字，共 3896 个） | 965 KB | OFL |
+
+日志框仍用系统等宽字体（`ui-monospace`），因为要按列对齐。字体文件在 `app/server/public/fonts/`，
+用户内容里出现生僻字会自动回退到系统字体。
+
+选型时对比过 MiSans（子集 1.4 MB，几何硬朗）与 HarmonyOS Sans SC（3 字重 1.5 MB，标题更有力），
+最终保持 Noto Sans SC：体积最小、OFL 许可最干净、小字最稳。对比截图留在 `previews/font-3way.png`。
 
 ## 架构
 

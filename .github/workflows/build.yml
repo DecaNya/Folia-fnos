@@ -17,6 +17,10 @@ on:
         description: '前端资源前缀'
         required: false
         default: '/app/folia/webui/'
+      api_base:
+        description: '音源 API 前缀（写进前端构建产物）'
+        required: false
+        default: '/app/folia'
       build_fpk:
         description: '同时打 FPK 安装包'
         type: boolean
@@ -104,11 +108,22 @@ jobs:
 
       - name: 构建前端
         working-directory: src
+        env:
+          # 前端把音源地址编译进产物（运行期注入不了），漏了就会显示「Web 端未配置 API」。
+          VITE_NETEASE_API_BASE: ${{ inputs.api_base || '/app/folia' }}/netease
+          VITE_KUGOU_API_BASE: ${{ inputs.api_base || '/app/folia' }}/kugou
+          VITE_QQ_API_BASE: ${{ inputs.api_base || '/app/folia' }}/qq
+          VITE_AI_PROVIDER: openai
         run: |
           set -euo pipefail
+          echo "音源基址：$VITE_NETEASE_API_BASE / $VITE_KUGOU_API_BASE / $VITE_QQ_API_BASE"
           npx vite build --base="${{ steps.vars.outputs.base }}"
           test -f dist/index.html
           grep -q "${{ steps.vars.outputs.base }}" dist/index.html
+          if ! grep -rq "${{ inputs.api_base || '/app/folia' }}/netease" dist; then
+            echo "构建产物里没有音源基址，前端会报「Web 端未配置 API」" >&2
+            exit 1
+          fi
           API_REFS=$(grep -roh "['\"\`]/api/" dist | wc -l | tr -d ' ')
           echo "自检：硬编码 /api/ 路径 $API_REFS 处（网关会注入前缀）"
 
