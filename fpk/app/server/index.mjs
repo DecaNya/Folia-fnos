@@ -242,11 +242,10 @@ const server = http.createServer(async (req, res) => {
             return undefined;
         }
 
-        // 酷狗/QQ 的 API 没有 /logout 路由，前端启动时会调一次，404 会在控制台留下错误。
-        // 这里当成「清掉本地登录态」处理，直接回成功。
+        // 酷狗/QQ 的 API 没有 /logout 路由，而前端**每次启动**都会调一次（它清自己的本地缓存）。
+        // 这里只回成功，绝不碰 NAS 上的登录态：否则每次刷新页面都会把刚扫码的登录清掉。
+        // 真正退出登录走管理器的 /api/manager/logout。
         if (pathname === '/kugou/logout' || pathname === '/qq/logout') {
-            writeCookie(pathname.startsWith('/kugou') ? 'kugou' : 'qq', '');
-            invalidateLoginProbe();
             return sendJson(res, 200, { status: 1, error_code: 0, data: null });
         }
 
