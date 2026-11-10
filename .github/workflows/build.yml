@@ -1,18 +1,17 @@
 name: build-folia
 
-# 一次跑完两件事：
-#   1. 把指定上游 tag 的 Folia 前端编译好 → Release webui-<tag>
-#   2. 用这份前端 + fpk/ 里的工程源码打出飞牛安装包 → Release folia-<manifest version>
+# 两条触发路径，共用同一套构建步骤：
+#   1. 手动：填上游 tag（workflow_dispatch）
+#   2. 定时：每天 04:00 查上游最新 tag，没构建过就自动构建（schedule）
 on:
-  # 每天 04:00（北京时间）看一眼上游有没有新 tag，有就自动构建
   schedule:
     - cron: '0 20 * * *'
   workflow_dispatch:
     inputs:
       tag:
-        description: '上游 tag（例如 v0.7.26）'
+        description: '上游 tag（例如 v0.7.27）'
         required: true
-        default: 'v0.7.26'
+        default: 'v0.7.27'
       base:
         description: '前端资源前缀'
         required: false
@@ -31,60 +30,64 @@ permissions:
   contents: write
 
 jobs:
-  check:
-    if: github.event_name == 'schedule'
+  prepare:
     runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      base: ${{ steps.pick.outputs.base }}
+      api_base: ${{ steps.pick.outputs.api_base }}
+      build_fpk: ${{ steps.pick.outputs.build_fpk }}
+      skip: ${{ steps.pick.outputs.skip }}
     steps:
-      - name: 查上游最新 tag，必要时触发构建
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const tags = await github.request('GET /repos/chthollyphile/folia-major/tags?per_page=100');
-            const versions = tags.data
-              .map(t => t.name)
-              .filter(n => /^v\d+\.\d+\.\d+$/.test(n))
-              .map(n => ({ name: n, parts: n.slice(1).split('.').map(Number) }))
-              .sort((a, b) => (b.parts[0]-a.parts[0]) || (b.parts[1]-a.parts[1]) || (b.parts[2]-a.parts[2]));
-            if (!versions.length) { core.info('上游没有可用的 tag'); return; }
-            const tag = versions[0].name;
-            core.info(`上游最新 tag: ${tag}`);
-            let exists = false;
-            try {
-              await github.request('GET /repos/{owner}/{repo}/releases/tags/Folia-' + tag);
-              exists = true;
-            } catch (e) { exists = false; }
-            if (exists) { core.info('已经有这个 tag 的 Release，跳过'); return; }
-            await github.request('POST /repos/{owner}/{repo}/actions/workflows/build.yml/dispatches', {
-              ref: 'main',
-              inputs: { tag, base: '/app/folia/webui/', build_fpk: 'true' },
-            });
-            core.info(`已触发 ${tag} 的构建`);
+      - name: 决定这次构建什么
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          MANUAL_TAG: ${{ inputs.tag }}
+          MANUAL_BASE: ${{ inputs.base }}
+          MANUAL_API_BASE: ${{ inputs.api_base }}
+          MANUAL_FPK: ${{ inputs.build_fpk }}
+        run: |
+          set -euo pipefail
+          BASE="${MANUAL_BASE:-/app/folia/webui/}"
+          API_BASE="${MANUAL_API_BASE:-/app/folia}"
+          FPK="${MANUAL_FPK:-true}"
+          SKIP=false
+          if [ "$EVENT" = "schedule" ]; then
+            FPK=true
+            TAG=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/chthollyphile/folia-major/tags?per_page=100" | jq -r '[.[].name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | {n: ., k: (.[1:] | split(".") | map(tonumber))}] | sort_by(.k) | last.n // ""')
+            if [ -z "$TAG" ]; then echo "上游没有可用 tag"; SKIP=true; fi
+            if [ "$SKIP" = "false" ]; then
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/Folia-$TAG")
+              if [ "$CODE" = "200" ]; then echo "$TAG 已经构建过，跳过"; SKIP=true; fi
+            fi
+          else
+            TAG="${MANUAL_TAG:?手动触发必须填 tag}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "api_base=$API_BASE" >> "$GITHUB_OUTPUT"
+          echo "build_fpk=$FPK" >> "$GITHUB_OUTPUT"
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
+          echo "本次构建：tag=$TAG base=$BASE api_base=$API_BASE fpk=$FPK skip=$SKIP"
 
   webui:
-    if: github.event_name != 'schedule'
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      tag: ${{ steps.vars.outputs.tag }}
-      base: ${{ steps.vars.outputs.base }}
     steps:
-      - name: 解析参数
-        id: vars
-        run: |
-          echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          echo "base=${{ inputs.base || '/app/folia/webui/' }}" >> "$GITHUB_OUTPUT"
-
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
 
       - name: 下载上游源码
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.vars.outputs.tag }}"
           URL="https://codeload.github.com/chthollyphile/folia-major/tar.gz/refs/tags/${TAG}"
           for i in 1 2 3; do
             if curl -fL --retry 3 --retry-delay 5 -o src.tar.gz "$URL"; then break; fi
@@ -97,7 +100,7 @@ jobs:
         working-directory: src
         run: |
           set -euo pipefail
-          # 上游 0.7.26 起 .npmrc 里写了 allow-remote=root，npm 11 会把 GitHub tarball 依赖判成
+          # 上游 0.7.26 起 .npmrc 写了 allow-remote=root，npm 11 会把 GitHub tarball 依赖判成
           # 「非根 remote」直接 EALLOWREMOTE；命令行优先级高于 .npmrc。
           npm config set registry https://registry.npmjs.org/
           npm install --no-audit --no-fund --allow-remote=all --allow-git=all
@@ -109,18 +112,20 @@ jobs:
       - name: 构建前端
         working-directory: src
         env:
+          BASE: ${{ needs.prepare.outputs.base }}
+          API_BASE: ${{ needs.prepare.outputs.api_base }}
           # 前端把音源地址编译进产物（运行期注入不了），漏了就会显示「Web 端未配置 API」。
-          VITE_NETEASE_API_BASE: ${{ inputs.api_base || '/app/folia' }}/netease
-          VITE_KUGOU_API_BASE: ${{ inputs.api_base || '/app/folia' }}/kugou
-          VITE_QQ_API_BASE: ${{ inputs.api_base || '/app/folia' }}/qq
+          VITE_NETEASE_API_BASE: ${{ needs.prepare.outputs.api_base }}/netease
+          VITE_KUGOU_API_BASE: ${{ needs.prepare.outputs.api_base }}/kugou
+          VITE_QQ_API_BASE: ${{ needs.prepare.outputs.api_base }}/qq
           VITE_AI_PROVIDER: openai
         run: |
           set -euo pipefail
-          echo "音源基址：$VITE_NETEASE_API_BASE / $VITE_KUGOU_API_BASE / $VITE_QQ_API_BASE"
-          npx vite build --base="${{ steps.vars.outputs.base }}"
+          echo "资源前缀 $BASE，音源基址 $VITE_NETEASE_API_BASE"
+          npx vite build --base="$BASE"
           test -f dist/index.html
-          grep -q "${{ steps.vars.outputs.base }}" dist/index.html
-          if ! grep -rq "${{ inputs.api_base || '/app/folia' }}/netease" dist; then
+          grep -q "$BASE" dist/index.html
+          if ! grep -rq "$API_BASE/netease" dist; then
             echo "构建产物里没有音源基址，前端会报「Web 端未配置 API」" >&2
             exit 1
           fi
@@ -128,9 +133,10 @@ jobs:
           echo "自检：硬编码 /api/ 路径 $API_REFS 处（网关会注入前缀）"
 
       - name: 打包前端产物
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.vars.outputs.tag }}"
           cd src/dist && tar czf "../../folia-webui-${TAG}.tar.gz" . && cd ../..
           sha256sum "folia-webui-${TAG}.tar.gz" | tee "folia-webui-${TAG}.tar.gz.sha256"
 
@@ -149,18 +155,18 @@ jobs:
       - name: 发布前端 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: Folia-${{ steps.vars.outputs.tag }}
-          name: Folia ${{ steps.vars.outputs.tag }}（前端）
+          tag_name: Folia-${{ needs.prepare.outputs.tag }}
+          name: Folia ${{ needs.prepare.outputs.tag }}（前端）
           body: |
             由 GitHub Actions 构建的 Folia 前端产物。
-            上游 tag：`${{ steps.vars.outputs.tag }}`
+            上游 tag：`${{ needs.prepare.outputs.tag }}`
           files: |
             folia-webui-*.tar.gz
             folia-webui-*.sha256
 
   fpk:
-    needs: webui
-    if: inputs.build_fpk
+    needs: [prepare, webui]
+    if: needs.prepare.outputs.skip != 'true' && needs.prepare.outputs.build_fpk == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -191,11 +197,13 @@ jobs:
 
       - name: 版本自增（同一版本已发过就 +1）
         id: bump
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           VERSION=$(awk -F'= *' '/^version /{print $2}' fpk/manifest | tr -d ' ')
-          URL="https://api.github.com/repos/${{ github.repository }}/releases/tags/folia-${VERSION}"
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "$URL")
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/folia-${VERSION}")
           if [ "$CODE" = "200" ]; then
             IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
             if [ "$PATCH" -ge 99 ]; then MINOR=$((MINOR + 1)); PATCH=0; else PATCH=$((PATCH + 1)); fi
@@ -204,11 +212,9 @@ jobs:
             python3 -c "import json,datetime;p='fpk/app/version.json';d=json.load(open(p));d['version']='${VERSION}';d['builtAt']=datetime.datetime.now().astimezone().isoformat(timespec='seconds');json.dump(d,open(p,'w'),ensure_ascii=False,indent=2)"
             git config user.name "folia-ci"
             git config user.email "ci@users.noreply.github.com"
-            git commit -am "chore: 版本自增到 ${VERSION}（构建 ${GITHUB_REF_NAME}）"
+            git commit -am "chore: 版本自增到 ${VERSION}"
             git push
             echo "自动升到 ${VERSION}"
-          else
-            echo "${VERSION} 还没发布过，沿用"
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
@@ -228,13 +234,13 @@ jobs:
             folia-*.fpk.sha256
 
       - name: 发布 FPK Release
+        if: needs.prepare.outputs.build_fpk == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: folia-${{ env.VERSION }}
           name: Folia FPK ${{ env.VERSION }}
           body: |
-            飞牛 FPK 安装包，内置前端 `${{ needs.webui.outputs.tag }}`。
-            安装：`appcenter-cli uninstall folia` 后 `appcenter-cli install-fpk folia.fpk -v 1`
+            飞牛 FPK 安装包，内置前端 `${{ needs.prepare.outputs.tag }}`。
           files: |
             release/folia.fpk
             folia-*.fpk.sha256
