@@ -66,7 +66,7 @@ appcenter-cli install-fpk folia.fpk -v 1
 ### 让管理器直接从本仓库更新前端
 
 1. 建一个 PAT（classic，勾 `repo`；仓库公开则不需要）
-2. 管理器 → 应用设置 → **GitHub 预构建**：填 `Full-Sui/Folia-fnos` + token
+2. 管理器 → 应用设置 → **GitHub 预构建**：填 `DecaNya/Folia-fnos` + token
 3. 更新与构建 → 选 `Folia-v0.7.26` → **下载并切换**
 
 下载会校验 sha256 和资源前缀，切换后可随时回滚到历史版本。

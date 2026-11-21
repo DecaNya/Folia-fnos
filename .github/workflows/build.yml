@@ -182,18 +182,22 @@ jobs:
           path: webui-dist
 
       - name: 组装 app 负载
-        run: |
-          set -euo pipefail
-          mkdir -p fpk/app/webui
-          cp -a webui-dist/. fpk/app/webui/
-          test -f fpk/app/webui/index.html
-          cd fpk/app
-          npm config set registry https://registry.npmjs.org/
-          npm install --omit=dev --no-audit --no-fund --allow-remote=all --allow-git=all
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
           PUPPETEER_SKIP_DOWNLOAD: '1'
+        run: |
+          set -euo pipefail
+          # 前端产物进 app/webui；Node 依赖由 build/runtime/package.json 声明，装好再放进 app/node_modules
+          mkdir -p fpk/app/webui
+          cp -a webui-dist/. fpk/app/webui/
+          test -f fpk/app/webui/index.html
+          cd fpk/build/runtime
+          npm config set registry https://registry.npmjs.org/
+          npm install --omit=dev --no-audit --no-fund --allow-remote=all --allow-git=all
+          rm -rf ../../app/node_modules
+          cp -a node_modules ../../app/node_modules
+          node -e "require('../../app/node_modules/express');require('../../app/node_modules/kugoumusicapi');console.log('运行时依赖 OK')"
 
       - name: 版本自增（同一版本已发过就 +1）
         id: bump

@@ -29,7 +29,7 @@ function requireConfig() {
     return config;
 }
 
-function requestJson(url, token, { method = 'GET', body = null } = {}) {
+function requestJson(url, token, { method = 'GET', body = null, hops = 0 } = {}) {
     return new Promise((resolve, reject) => {
         const headers = {
             Accept: 'application/vnd.github+json',
@@ -47,6 +47,13 @@ function requestJson(url, token, { method = 'GET', body = null } = {}) {
             const chunks = [];
             res.on('data', (chunk) => chunks.push(chunk));
             res.on('end', () => {
+                // 仓库改名/转移后 GitHub 会回 301，跟随 Location（最多 3 跳），否则读不到数据。
+                const location = res.headers.location;
+                if ((res.statusCode === 301 || res.statusCode === 302 || res.statusCode === 307 || res.statusCode === 308) && location && hops < 3) {
+                    const next = location.startsWith('http') ? location : new URL(location, url).href;
+                    requestJson(next, token, { method, body, hops: hops + 1 }).then(resolve, reject);
+                    return;
+                }
                 const text = Buffer.concat(chunks).toString('utf8');
                 let data = null;
                 try {
