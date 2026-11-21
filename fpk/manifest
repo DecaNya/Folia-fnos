@@ -1,5 +1,5 @@
 appname               = folia
-version               = 1.3.17
+version               = 1.3.18
 display_name          = Folia
 desc                  = 全屏歌词音乐播放器（NAS 网关版）：内置网易云 / QQ 音乐 / 酷狗三个音源后端，封面与音频经 NAS 代理，管理器支持密码保护、音源扫码登录、AI 接口配置与在 NAS 上重新构建前端。
 arch                  = x86_64
@@ -15,4 +15,4 @@ desktop_applaunchname = folia.Application
 install_dep_apps      = nodejs_v24
 checkport             = false
 ctl_stop              = true
-checksum              = 6b7c7d0b1763e4b883f4ff127859ede3
+checksum              = 209a085663734d9b775f4b48fb14b809
