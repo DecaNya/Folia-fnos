@@ -10,7 +10,7 @@
 |---|---|
 | appname | `folia`（开发者 folia / 发布者 拾年） |
 | 显示名 | Folia |
-| 版本 | 1.3.17（内置前端 v0.7.21） |
+| 版本 | 1.3.20（内置前端 v0.8.2） |
 | 网关前缀 | `/app/folia` |
 | socket | `/vol1/@appcenter/folia/app.sock` |
 | 安装目录 | `/vol1/@appcenter/folia` |

@@ -112,6 +112,18 @@ async function download(url, token, file) {
 }
 
 /** 列出最近的 release（含资产）。 */
+// 仓库可见性：公开仓库不需要 token，界面上不该再把「填了 token」当成私有。
+export async function getRepoMeta() {
+    const config = requireConfig();
+    const res = await requestJson(`${API_ROOT}/repos/${config.repo}`, config.token);
+    if (res.status !== 200 || !res.data) return null;
+    return {
+        fullName: res.data.full_name,
+        private: Boolean(res.data.private),
+        visibility: res.data.visibility || (res.data.private ? 'private' : 'public'),
+    };
+}
+
 export async function listReleases(limit = 8) {
     const config = requireConfig();
     const response = await requestJson(`${API_ROOT}/repos/${config.repo}/releases?per_page=${limit}`, config.token);

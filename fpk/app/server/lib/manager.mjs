@@ -15,7 +15,7 @@ import { getSourceStatus, restartSource } from './sources.mjs';
 import { readCookie, writeCookie } from './cookies.mjs';
 import { probeLogins, invalidateLoginProbe } from './loginProbe.mjs';
 import { getFrontendState, listRemoteTags, buildFrontend, rollback, isBuilding, removeVersion, clearHistory } from './builder.mjs';
-import { listReleases, pullPrebuilt, githubConfig } from './github.mjs';
+import { listReleases, pullPrebuilt, githubConfig, getRepoMeta } from './github.mjs';
 import { pruneCache } from './media.mjs';
 
 const startedAt = Date.now();
@@ -315,7 +315,9 @@ export async function handleManager(req, res, url) {
             return true;
         }
         try {
-            sendJson(res, 200, { configured: true, ...config, token: undefined, hasToken: Boolean(config.token), releases: await listReleases(10) });
+            const releases = await listReleases(10);
+            const repoMeta = await getRepoMeta().catch(() => null);
+            sendJson(res, 200, { configured: true, ...config, token: undefined, hasToken: Boolean(config.token), repoMeta, releases });
         } catch (err) {
             sendJson(res, err.statusCode || 502, { configured: true, error: err.message, releases: [] });
         }

@@ -358,7 +358,9 @@ async function loadGitHub() {
             statusNode.textContent = '';
             return;
         }
-        hint.textContent = `${data.repo}${data.hasToken ? '（私有）' : '（公开）'}`;
+        const meta = data.repoMeta;
+        const visibility = meta ? (meta.private ? '（私有）' : '（公开）') : '';
+        hint.textContent = `${meta?.fullName || data.repo}${visibility}`;
         const releases = (data.releases || []).filter((item) => (item.assets || []).some((a) => /\.tar\.gz$/.test(a.name)));
         if (!releases.length) {
             select.innerHTML = '<option value="">还没有预构建产物</option>';
